@@ -1824,26 +1824,39 @@
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     }
 
-    function safeParseDate(val) {
+        function safeParseDate(val) {
       if (!val) return '';
       val = String(val).trim();
+      
+      // FIX: Google Sheets date-only values stored as midnight IST serialize as UTC.
+      // A raw UTC extraction shifts dates one day earlier in IST (+5:30). Recover correct IST date.
+      if (/^\d{4}-\d{2}-\d{2}T/.test(val)) {
+        const dt = new Date(val);
+        if (!isNaN(dt.getTime())) {
+          const local = new Date(dt.getTime() + (5 * 60 * 60 * 1000 + 30 * 60 * 1000));
+          return `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, '0')}-${String(local.getDate()).padStart(2, '0')}`;
+        }
+        return '';
+      }
+
       if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
         const yr = parseInt(val.split('-')[0]);
         return yr < 2000 ? new Date().toISOString().split('T')[0] : val;
       }
-      const dmy = val.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
+      
+      const dmy = val.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/);
       if (dmy) {
         const yr = parseInt(dmy[3]);
         if (yr < 2000) return new Date().toISOString().split('T')[0];
         return `${dmy[3]}-${dmy[2].padStart(2,'0')}-${dmy[1].padStart(2,'0')}`;
       }
+      
       const d = new Date(val);
       if (!isNaN(d.getTime())) {
         return d.getFullYear() < 2000 ? new Date().toISOString().split('T')[0] : d.toISOString().split('T')[0];
       }
       return new Date().toISOString().split('T')[0];
     }
-
     function formatToDDMMYYYY(isoDateStr) {
       if (!isoDateStr) return '--';
       const clean = safeParseDate(isoDateStr);
