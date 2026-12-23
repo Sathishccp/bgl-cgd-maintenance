@@ -9,36 +9,49 @@
     <script>
       (function () {
         'use strict';
+
         const ALLOWED_PARENT_ORIGINS = new Set([
           'https://sathishccp.github.io',
           'http://localhost:8000',
           'http://127.0.0.1:8000'
         ]);
+        let hostOrigin = '';
+        let readyTimer = null;
+
+        function announceReady() {
+          // HtmlService inserts this document in a nested sandbox frame. Send
+          // only a readiness signal; the host validates our Google origin.
+          window.top.postMessage({ type: 'bgl-maintenance-bridge-ready' }, '*');
+        }
 
         window.addEventListener('message', function (event) {
-          if (event.source !== window.parent || !ALLOWED_PARENT_ORIGINS.has(event.origin)) return;
+          if (event.source !== window.top || !ALLOWED_PARENT_ORIGINS.has(event.origin)) return;
           const message = event.data || {};
-          if (message.type === 'bgl-maintenance-bridge-ping') {
-            window.parent.postMessage({ type: 'bgl-maintenance-bridge-ready' }, event.origin);
+
+          if (message.type === 'bgl-maintenance-bridge-ack') {
+            hostOrigin = event.origin;
+            if (readyTimer) clearInterval(readyTimer);
+            readyTimer = null;
             return;
           }
-          if (message.type !== 'bgl-maintenance-bridge-request' || !message.requestId) return;
+
+          if (message.type !== 'bgl-maintenance-bridge-request' || !message.requestId || event.origin !== hostOrigin) return;
 
           const reply = function (result) {
-            window.parent.postMessage({
+            window.top.postMessage({
               type: 'bgl-maintenance-bridge-result',
               requestId: message.requestId,
               ok: true,
               result: result
-            }, event.origin);
+            }, hostOrigin);
           };
           const fail = function (error) {
-            window.parent.postMessage({
+            window.top.postMessage({
               type: 'bgl-maintenance-bridge-result',
               requestId: message.requestId,
               ok: false,
               error: error && error.message ? error.message : String(error || 'Apps Script request failed.')
-            }, event.origin);
+            }, hostOrigin);
           };
 
           google.script.run
@@ -47,7 +60,8 @@
             .handleMaintenanceBridgeRequest(String(message.action || ''), message.payload || {});
         });
 
-        window.parent.postMessage({ type: 'bgl-maintenance-bridge-ready' }, '*');
+        announceReady();
+        readyTimer = setInterval(announceReady, 1000);
       })();
     </script>
   </body>

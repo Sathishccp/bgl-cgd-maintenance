@@ -17,6 +17,7 @@
   ];
 
   let bridgeOrigin = '';
+  let bridgeWindow = null;
   let bridgeReadyPromise = null;
   let bridgeReadyResolve = null;
   let bridgeReadyTimer = null;
@@ -68,18 +69,27 @@
     const day = date.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
     return withTime ? day + ' ' + date.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }) : day;
   }
-  function pingBridge() {
-    const frame = byId('f22f30BridgeFrame');
-    if (frame && frame.contentWindow) frame.contentWindow.postMessage({ type: 'bgl-maintenance-bridge-ping' }, '*');
+  function isAppsScriptOrigin(origin) {
+    try {
+      const parsed = new URL(origin);
+      return parsed.protocol === 'https:' && (
+        parsed.hostname === 'script.google.com' ||
+        parsed.hostname === 'script.googleusercontent.com' ||
+        parsed.hostname.endsWith('-script.googleusercontent.com')
+      );
+    } catch (error) { return false; }
   }
 
   window.addEventListener('message', function (event) {
-    const frame = byId('f22f30BridgeFrame');
-    if (!frame || event.source !== frame.contentWindow) return;
-    if (event.origin !== 'https://script.google.com' && event.origin !== 'https://script.googleusercontent.com') return;
+    if (!isAppsScriptOrigin(event.origin)) return;
     const message = event.data || {};
     if (message.type === 'bgl-maintenance-bridge-ready') {
+      if (!event.source) return;
       bridgeOrigin = event.origin;
+      bridgeWindow = event.source;
+      // Ack the actual Apps Script inner window. Requests must target this
+      // source too; frame.contentWindow is only the Google wrapper frame.
+      event.source.postMessage({ type: 'bgl-maintenance-bridge-ack' }, event.origin);
       if (bridgeReadyTimer) clearTimeout(bridgeReadyTimer);
       if (bridgeReadyResolve) bridgeReadyResolve();
       bridgeReadyPromise = null;
@@ -88,6 +98,7 @@
       return;
     }
     if (message.type !== 'bgl-maintenance-bridge-result' || !message.requestId) return;
+    if (event.source !== bridgeWindow || event.origin !== bridgeOrigin) return;
     const pending = pendingRequests.get(message.requestId);
     if (!pending) return;
     pendingRequests.delete(message.requestId);
@@ -95,12 +106,6 @@
     if (message.ok) pending.resolve(message.result);
     else pending.reject(new Error(message.error || 'The report backend returned an error.'));
   });
-  const bridgeFrame = byId('f22f30BridgeFrame');
-  if (bridgeFrame) {
-    bridgeFrame.addEventListener('load', pingBridge);
-    pingBridge();
-  }
-
   function waitForBridge() {
     if (bridgeOrigin) return Promise.resolve();
     if (!bridgeReadyPromise) bridgeReadyPromise = new Promise(function (resolve, reject) {
@@ -116,8 +121,7 @@
 
   async function api(action, payload) {
     await waitForBridge();
-    const frame = byId('f22f30BridgeFrame');
-    if (!frame || !bridgeOrigin) throw new Error('The report bridge is not available.');
+    if (!bridgeWindow || !bridgeOrigin) throw new Error('The report bridge is not available.');
     const requestId = 'm' + Date.now() + '-' + (++requestSerial);
     return new Promise(function (resolve, reject) {
       const timer = setTimeout(function () {
@@ -125,7 +129,7 @@
         reject(new Error('The Apps Script request timed out. Try again.'));
       }, 45000);
       pendingRequests.set(requestId, { resolve: resolve, reject: reject, timer: timer });
-      frame.contentWindow.postMessage({ type: 'bgl-maintenance-bridge-request', requestId: requestId, action: action, payload: payload || {} }, bridgeOrigin);
+      bridgeWindow.postMessage({ type: 'bgl-maintenance-bridge-request', requestId: requestId, action: action, payload: payload || {} }, bridgeOrigin);
     });
   }
 
