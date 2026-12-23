@@ -35,6 +35,7 @@ function handleMaintenanceBridgeRequest(action, payload) {
   const safePayload = payload && typeof payload === "object" ? payload : {};
   switch (String(action || "")) {
     case "searchCustomers": return searchCustomers(safePayload.query || "");
+    case "updateMaintenanceCustomerDetails": return updateMaintenanceCustomerDetails(safePayload);
     case "getNextSlNo": return getNextSlNo();
     case "listSavedMaintenanceReports": return listSavedMaintenanceReports(safePayload.query || "");
     case "saveOrUpdateMaintenanceReport": return saveOrUpdateMaintenanceReport(safePayload);
@@ -235,6 +236,11 @@ function searchCustomers(query) {
 
   const rangeValues = sheet.getDataRange().getDisplayValues();
   if (rangeValues.length <= HEADER_ROW) return [];
+  const formulas = sheet.getDataRange().getFormulas();
+  const lockedHeaders = new Set([
+    "Fire Extinguisher", "Fencing", "Warning Board", "Do's & Don'ts Board",
+    "Site Photo Links", "Verification Status", "Verified By", "Verified Date", "Site Remarks"
+  ]);
 
   const headers = rangeValues[HEADER_ROW - 1].map((h, idx) => ({
     name: h.trim() || ("Column " + (idx + 1)),
@@ -257,7 +263,8 @@ function searchCustomers(query) {
       const fields = headers.map(h => ({
         label: h.name,
         colIndex: h.colIndex,
-        value: rowVals[h.colIndex - 1] || ""
+        value: rowVals[h.colIndex - 1] || "",
+        editable: !lockedHeaders.has(h.name) && !String((formulas[r] || [])[h.colIndex - 1] || "").trim()
       }));
 
       const verIdx = headers.findIndex(x => x.name === "Verification Status");
@@ -368,6 +375,78 @@ function updateCustomerRecord(payload) {
       photoLinks: finalPhotoLinks,
       uploadedCount: uploadedTaggedUrls.length,
       changesCount: changedList.length
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function updateMaintenanceCustomerDetails(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getSheet_();
+    ensureAuditColumns_(sheet);
+    const history = getOrCreateHistorySheet_(sheet);
+    const lastCol = sheet.getLastColumn();
+    const headers = sheet.getRange(HEADER_ROW, 1, 1, lastCol).getDisplayValues()[0].map(h => String(h || "").trim());
+    let rowNum = Number(payload.rowNum || 0);
+    const expectedId = String(payload.customerId || "").trim();
+    const expectedName = String(payload.customerName || "").trim();
+    if (!expectedId && !expectedName) throw new Error("A customer ID or name is required to identify the customer row.");
+    const rowMatches = candidate => {
+      if (candidate <= HEADER_ROW || candidate > sheet.getLastRow()) return false;
+      const current = sheet.getRange(candidate, 2, 1, 2).getDisplayValues()[0];
+      const idMatches = !expectedId || String(current[1] || "").trim() === expectedId;
+      const nameMatches = !expectedName || String(current[0] || "").trim() === expectedName;
+      return idMatches && nameMatches;
+    };
+    if (!rowMatches(rowNum)) {
+      const dataRows = sheet.getLastRow() - HEADER_ROW;
+      if (dataRows < 1) throw new Error("The customer list is empty. Search for the customer again.");
+      const all = sheet.getRange(HEADER_ROW + 1, 2, dataRows, 2).getDisplayValues();
+      const matches = [];
+      all.forEach((row, i) => {
+        const idMatches = !expectedId || String(row[1] || "").trim() === expectedId;
+        const nameMatches = !expectedName || String(row[0] || "").trim() === expectedName;
+        if (idMatches && nameMatches) matches.push(HEADER_ROW + 1 + i);
+      });
+      if (matches.length !== 1) throw new Error("Customer row changed or is ambiguous. Search for the customer again before editing.");
+      rowNum = matches[0];
+    }
+
+    const oldRow = sheet.getRange(rowNum, 1, 1, lastCol).getDisplayValues()[0];
+    const newRow = oldRow.slice();
+    const formulas = sheet.getRange(rowNum, 1, 1, lastCol).getFormulas()[0];
+    const lockedHeaders = new Set([
+      "Fire Extinguisher", "Fencing", "Warning Board", "Do's & Don'ts Board",
+      "Site Photo Links", "Verification Status", "Verified By", "Verified Date", "Site Remarks"
+    ]);
+    const updates = Array.isArray(payload.updates) ? payload.updates : [];
+    const changed = [];
+    updates.forEach(item => {
+      const col = Number(item && item.colIndex);
+      if (!Number.isInteger(col) || col < 1 || col > lastCol) return;
+      if (lockedHeaders.has(headers[col - 1]) || String(formulas[col - 1] || "").trim()) return;
+      const next = item.value == null ? "" : String(item.value);
+      const previous = String(oldRow[col - 1] == null ? "" : oldRow[col - 1]);
+      if (previous === next) return;
+      sheet.getRange(rowNum, col).setValue(next);
+      newRow[col - 1] = next;
+      changed.push(headers[col - 1] || ("Column " + col));
+    });
+    if (!changed.length) return { success: true, rowNum: rowNum, changesCount: 0, message: "No customer fields changed." };
+
+    const changedSummary = changed.join(", ");
+    history.appendRow(oldRow.concat(["OLD", changedSummary]));
+    history.appendRow(newRow.concat(["NEW", changedSummary]));
+    return {
+      success: true,
+      rowNum: rowNum,
+      customerName: String(newRow[1] || ""),
+      customerId: String(newRow[2] || ""),
+      changesCount: changed.length,
+      message: "Customer details updated and logged to Verification_History."
     };
   } finally {
     lock.releaseLock();

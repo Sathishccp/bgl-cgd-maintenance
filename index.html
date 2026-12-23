@@ -432,19 +432,31 @@
             <button type="button" onclick="f22f30LoadSaved(true)" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
           </div>
         </div>
-        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.65fr)] gap-3">
-          <div class="rounded-xl border border-slate-800 bg-slate-950/50 p-2.5">
-            <div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-xs font-bold text-white">Saved reports</h3><span class="text-[10px] text-slate-500">Select a row to edit</span></div>
+        <div id="f22f30ReportListPanel" class="rounded-xl border border-slate-800 bg-slate-950/50 p-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex flex-wrap gap-1.5">
+              <button id="f22f30TabForm" type="button" onclick="f22f30SetTab('form')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-teal-600 text-white">Report Form</button>
+              <button id="f22f30TabDrafts" type="button" onclick="f22f30SetTab('drafts')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300">Saved Drafts <span id="f22f30DraftCount">0</span></button>
+              <button id="f22f30TabSubmitted" type="button" onclick="f22f30SetTab('submitted')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300">Submitted Reports <span id="f22f30SubmittedCount">0</span></button>
+            </div>
+            <span id="f22f30ListHint" class="text-[10px] text-slate-500">Saved reports open for editing</span>
+          </div>
+          <div id="f22f30ListContent" class="hidden">
             <input id="f22f30SearchSaved" oninput="f22f30ScheduleSearch()" placeholder="Search Sl. No., customer, or F-22 / F-30" class="w-full p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white">
             <div id="f22f30SavedList" class="mt-2 space-y-1.5 max-h-48 overflow-y-auto"><p class="text-[11px] text-slate-500">Loading reports…</p></div>
           </div>
-          <div class="rounded-xl border border-slate-800 bg-slate-950/50 p-2.5 flex flex-col justify-between gap-2">
-            <div><h3 class="text-xs font-bold text-white">Customer details</h3><p id="f22f30CustomerSummary" class="text-[11px] text-slate-400 mt-1">Open a customer from the list below, then pull its details into the form.</p></div>
-            <button type="button" onclick="f22f30PullFromCustomer()" class="self-start px-3 py-2 rounded-lg text-xs font-semibold bg-sky-700 hover:bg-sky-600 text-white"><i class="fa-solid fa-download mr-1"></i>Pull selected customer</button>
-          </div>
         </div>
 
-        <div class="rounded-xl border border-slate-700 bg-slate-900/80 p-2.5 sm:p-3 space-y-3">
+        <div class="rounded-xl border border-slate-800 bg-slate-950/50 p-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div><h3 class="text-xs font-bold text-white">Find customer from Sheet1</h3><p id="f22f30CustomerSummary" class="text-[11px] text-slate-400 mt-1">Search customer name, Customer ID, or contact number and choose Use in Report.</p></div>
+            <button type="button" onclick="f22f30SearchCustomers(true)" class="px-3 py-2 rounded-lg text-xs font-semibold bg-sky-700 hover:bg-sky-600 text-white"><i class="fa-solid fa-magnifying-glass mr-1"></i>Search</button>
+          </div>
+          <input id="f22f30SearchCustomer" oninput="f22f30ScheduleCustomerSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();f22f30SearchCustomers(true)}" placeholder="Search customer name / ID / contact…" class="w-full p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white">
+          <div id="f22f30CustomerResults" class="mt-2 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2"><p class="text-[11px] text-slate-500">Enter at least 2 characters to search Sheet1.</p></div>
+        </div>
+
+        <div id="f22f30EditorPanel" class="rounded-xl border border-slate-700 bg-slate-900/80 p-2.5 sm:p-3 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2"><span id="f22f30SlDisplay" class="text-sm font-mono font-bold text-teal-300">SL. NO.: E03</span><span id="f22f30ModeBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold">New Report</span></div>
             <select id="f22f30Format" onchange="f22f30BuildForm()" class="p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white"><option value="F-22">F-22: Wall Mounted CPNG / IPNG</option><option value="F-30">F-30: Maintenance of MRS</option></select>
@@ -452,7 +464,14 @@
           <div id="f22f30FormBody" class="space-y-3 text-xs"></div>
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 pt-2">
             <p id="f22f30Status" class="text-[11px] text-slate-300">Connecting to the report backend…</p>
-            <div class="flex gap-2"><button id="f22f30SaveBtn" type="button" onclick="f22f30Save(false)" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white"><i class="fa-solid fa-floppy-disk mr-1"></i>Save Report</button><button id="f22f30PdfBtn" type="button" onclick="f22f30Save(true)" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white"><i class="fa-solid fa-file-pdf mr-1"></i>Save &amp; Generate A4 PDF</button></div>
+            <div class="flex flex-wrap gap-2"><button id="f22f30DraftBtn" type="button" onclick="f22f30SaveDraft()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white"><i class="fa-solid fa-file-pen mr-1"></i>Save Draft</button><button id="f22f30SaveBtn" type="button" onclick="f22f30Save(false)" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white"><i class="fa-solid fa-floppy-disk mr-1"></i>Save Report</button><button id="f22f30PdfBtn" type="button" onclick="f22f30Save(true)" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white"><i class="fa-solid fa-file-pdf mr-1"></i>Save &amp; Generate A4 PDF</button></div>
+          </div>
+        </div>
+        <div id="f22f30CustomerEditModal" class="hidden fixed inset-0 z-[100] bg-slate-950/80 p-3 sm:p-6 overflow-y-auto">
+          <div class="max-w-5xl mx-auto rounded-2xl border border-slate-700 bg-slate-900 p-4 sm:p-6 shadow-2xl">
+            <div class="flex items-center justify-between gap-3 mb-3"><div><h3 id="f22f30CustomerEditTitle" class="font-bold text-white">Update customer data</h3><p class="text-xs text-slate-400">Changes are written to Sheet1 and recorded as OLD / NEW in Verification_History.</p></div><button type="button" onclick="f22f30CloseCustomerEditor()" class="px-3 py-2 rounded-lg bg-slate-800 text-white">Close</button></div>
+            <div id="f22f30CustomerEditFields" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[65vh] overflow-y-auto pr-1"></div>
+            <div class="flex items-center justify-between gap-2 mt-4 border-t border-slate-700 pt-3"><p id="f22f30CustomerEditStatus" class="text-xs text-slate-300"></p><button id="f22f30CustomerEditSave" type="button" onclick="f22f30SaveCustomerEdits()" class="px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold">Save Customer Changes</button></div>
           </div>
         </div>
       </section>
