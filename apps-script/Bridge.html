@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+  </head>
+  <body>
+    <script>
+      (function () {
+        'use strict';
+        const ALLOWED_PARENT_ORIGINS = new Set([
+          'https://sathishccp.github.io',
+          'http://localhost:8000',
+          'http://127.0.0.1:8000'
+        ]);
+
+        window.addEventListener('message', function (event) {
+          if (event.source !== window.parent || !ALLOWED_PARENT_ORIGINS.has(event.origin)) return;
+          const message = event.data || {};
+          if (message.type === 'bgl-maintenance-bridge-ping') {
+            window.parent.postMessage({ type: 'bgl-maintenance-bridge-ready' }, event.origin);
+            return;
+          }
+          if (message.type !== 'bgl-maintenance-bridge-request' || !message.requestId) return;
+
+          const reply = function (result) {
+            window.parent.postMessage({
+              type: 'bgl-maintenance-bridge-result',
+              requestId: message.requestId,
+              ok: true,
+              result: result
+            }, event.origin);
+          };
+          const fail = function (error) {
+            window.parent.postMessage({
+              type: 'bgl-maintenance-bridge-result',
+              requestId: message.requestId,
+              ok: false,
+              error: error && error.message ? error.message : String(error || 'Apps Script request failed.')
+            }, event.origin);
+          };
+
+          google.script.run
+            .withSuccessHandler(reply)
+            .withFailureHandler(fail)
+            .handleMaintenanceBridgeRequest(String(message.action || ''), message.payload || {});
+        });
+
+        window.parent.postMessage({ type: 'bgl-maintenance-bridge-ready' }, '*');
+      })();
+    </script>
+  </body>
+</html>

@@ -420,6 +420,42 @@
     </section>
 
     <section id="customerDataView" class="hidden max-w-7xl w-full mx-auto p-2.5 sm:p-4 flex-1 min-h-0 overflow-y-auto space-y-3">
+      <iframe id="f22f30BridgeFrame" title="BGL maintenance report data bridge" aria-hidden="true" tabindex="-1" class="absolute w-px h-px opacity-0 pointer-events-none border-0" src="https://script.google.com/macros/s/AKfycbwEM8sVboaE5Rmi6R9rFmEUZBXs_wHXDm5cyVYzXgl_-LryBX183bjYKPjeqAnP10U8/exec?bridge=1"></iframe>
+      <section class="glass-card rounded-2xl border border-indigo-500/30 p-3 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white"><i class="fa-solid fa-file-shield text-indigo-300 mr-1.5"></i>F-22 / F-30 Maintenance Reports</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Create and edit reports here. Google Sheets stores the report and Google Drive receives the official A4 PDF.</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="f22f30StartNew()" class="px-3 py-2 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white"><i class="fa-solid fa-plus mr-1"></i>New Report</button>
+            <button type="button" onclick="f22f30LoadSaved(true)" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.65fr)] gap-3">
+          <div class="rounded-xl border border-slate-800 bg-slate-950/50 p-2.5">
+            <div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-xs font-bold text-white">Saved reports</h3><span class="text-[10px] text-slate-500">Select a row to edit</span></div>
+            <input id="f22f30SearchSaved" oninput="f22f30ScheduleSearch()" placeholder="Search Sl. No., customer, or F-22 / F-30" class="w-full p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white">
+            <div id="f22f30SavedList" class="mt-2 space-y-1.5 max-h-48 overflow-y-auto"><p class="text-[11px] text-slate-500">Loading reports…</p></div>
+          </div>
+          <div class="rounded-xl border border-slate-800 bg-slate-950/50 p-2.5 flex flex-col justify-between gap-2">
+            <div><h3 class="text-xs font-bold text-white">Customer details</h3><p id="f22f30CustomerSummary" class="text-[11px] text-slate-400 mt-1">Open a customer from the list below, then pull its details into the form.</p></div>
+            <button type="button" onclick="f22f30PullFromCustomer()" class="self-start px-3 py-2 rounded-lg text-xs font-semibold bg-sky-700 hover:bg-sky-600 text-white"><i class="fa-solid fa-download mr-1"></i>Pull selected customer</button>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-700 bg-slate-900/80 p-2.5 sm:p-3 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2"><span id="f22f30SlDisplay" class="text-sm font-mono font-bold text-teal-300">SL. NO.: E03</span><span id="f22f30ModeBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold">New Report</span></div>
+            <select id="f22f30Format" onchange="f22f30BuildForm()" class="p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white"><option value="F-22">F-22: Wall Mounted CPNG / IPNG</option><option value="F-30">F-30: Maintenance of MRS</option></select>
+          </div>
+          <div id="f22f30FormBody" class="space-y-3 text-xs"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 pt-2">
+            <p id="f22f30Status" class="text-[11px] text-slate-300">Connecting to the report backend…</p>
+            <div class="flex gap-2"><button id="f22f30SaveBtn" type="button" onclick="f22f30Save(false)" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white"><i class="fa-solid fa-floppy-disk mr-1"></i>Save Report</button><button id="f22f30PdfBtn" type="button" onclick="f22f30Save(true)" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white"><i class="fa-solid fa-file-pdf mr-1"></i>Save &amp; Generate A4 PDF</button></div>
+          </div>
+        </div>
+      </section>
       <div class="glass-card rounded-2xl border border-slate-800 p-3 sm:p-4">
         <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
           <div>
@@ -4425,7 +4461,7 @@
         button.className = `px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap ${active ? 'bg-teal-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'} ${hiddenForRole ? 'hidden' : ''}`;
       });
       if (tab === 'otherMaintenance') initLptPage();
-      if (tab === 'customerData') loadAdminAssetMaster();
+      if (tab === 'customerData') { loadAdminAssetMaster(); f22f30Init(); }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -4496,5 +4532,6 @@ async function openLptReport(no){try{setLptStatus('Loading submitted report…')
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
   </script>
+  <script src="f22f30.js"></script>
 </body>
 </html>
