@@ -134,16 +134,25 @@
       '<input id="' + id + '" value="' + esc(val || '') + '" placeholder="' + esc(placeholder || '') + '" class="mt-1 w-full p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white">' +
       '</label>';
   }
+  function choiceOptions(label) {
+    const match = String(label).match(/\(([^()]*)\)\s*$/);
+    return match && match[1].includes('/') ? match[1].split('/').map(function (item) { return item.trim(); }).filter(Boolean) : [];
+  }
   function rowHtml(prefix, index, label, leftLabel, rightLabel) {
+    const options = choiceOptions(label);
+    const leftControl = options.length
+      ? '<fieldset aria-label="' + esc(leftLabel) + '" class="mt-1 min-h-[34px] flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5">' + options.map(function (option) {
+        return '<label class="inline-flex items-center gap-1.5 text-[11px] text-slate-200"><input type="radio" name="' + prefix + '_left_' + index + '" value="' + esc(option) + '" class="h-4 w-4 accent-teal-400"><span>' + esc(option) + '</span></label>';
+      }).join('') + '</fieldset>'
+      : '<input id="' + prefix + '_left_' + index + '" class="mt-1 w-full p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white">';
     return '<div class="grid grid-cols-1 md:grid-cols-[minmax(160px,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-2">' +
       '<div class="text-[11px] font-semibold text-slate-200 md:pt-2">' + esc(label) + '</div>' +
-      '<label class="block text-[10px] text-slate-500">' + leftLabel + '<input id="' + prefix + '_left_' + index + '" class="mt-1 w-full p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white"></label>' +
+      '<div class="block text-[10px] text-slate-500">' + leftLabel + leftControl + '</div>' +
       '<label class="block text-[10px] text-slate-500">' + rightLabel + '<input id="' + prefix + '_right_' + index + '" class="mt-1 w-full p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white"></label>' +
       '</div>';
   }
   function f30CheckRowHtml(index, label) {
-    const optionMatch = String(label).match(/\(([^()]*)\)\s*$/);
-    const options = optionMatch && optionMatch[1].includes('/') ? optionMatch[1].split('/').map(function (item) { return item.trim(); }).filter(Boolean) : [];
+    const options = choiceOptions(label);
     const condition = options.length
       ? '<fieldset aria-label="Condition" class="mt-1 min-h-[38px] flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2">' + options.map(function (option) {
         return '<label class="inline-flex items-center gap-1.5 text-[11px] text-slate-200"><input type="radio" name="mf30_c_cond_' + index + '" value="' + esc(option) + '" class="h-4 w-4 accent-teal-400"><span>' + esc(option) + '</span></label>';
@@ -217,7 +226,8 @@
   function collectPair(prefix, labels, valueKey, actionKey) {
     return labels.map(function (label, i) {
       const row = { sn: i + 1, lbl: label };
-      row[valueKey] = value(prefix + '_left_' + i);
+      const selected = document.querySelector('input[name="' + prefix + '_left_' + i + '"]:checked');
+      row[valueKey] = selected ? selected.value : value(prefix + '_left_' + i);
       row[actionKey] = value(prefix + '_right_' + i);
       return row;
     });
@@ -245,7 +255,11 @@
   }
 
   function setPair(prefix, index, left, right) {
-    setValue(prefix + '_left_' + index, left);
+    const radios = document.querySelectorAll('input[name="' + prefix + '_left_' + index + '"]');
+    if (radios.length) {
+      const wanted = String(left == null ? '' : left).trim().toLowerCase();
+      radios.forEach(function (radio) { radio.checked = radio.value.trim().toLowerCase() === wanted; });
+    } else setValue(prefix + '_left_' + index, left);
     setValue(prefix + '_right_' + index, right);
   }
   function readF30Condition(index) {
